@@ -17,5 +17,8 @@
     "recall",
     "skill"
   ],
-  "icon": ".claude-plugin/icon.png"
+  "icon": ".claude-plugin/icon.png",
+  "documentationUrl": "https://github.com/egor-ml-research/cotrail#readme",
+  "supportUrl": "https://github.com/egor-ml-research/cotrail/issues",
+  "privacyPolicyUrl": "https://github.com/egor-ml-research/cotrail/blob/main/plugins/cotrail-skill/README.md#privacy"
 }

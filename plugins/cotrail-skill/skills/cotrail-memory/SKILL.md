@@ -9,7 +9,9 @@ Look for the cotrail memory tools in your tool list (`recall`, `overview`, `deci
 `cotrail`; with the full Claude Code plugin they appear as `mcp__plugin_cotrail_cotrail__*`).
 
 - **Present:** follow the rest of this skill.
-- **Absent:** this listing adds only the skill; the memory server installs separately. Do not run any install command
+- **claude.ai on the web or the mobile app** (no local tools, no shell): say in one line that cotrail runs in
+  Claude Code and in the Code tab of the Claude desktop app, and show no install steps here.
+- **Absent in Claude Code** (or another client with a shell): this listing adds only the skill; the memory server installs separately. Do not run any install command
   yourself and do not edit configs. When the user's question needs project memory, or the user asks about cotrail,
   say once, briefly, that cotrail is not installed and show these steps:
   1. Claude Code plugin with the memory server and hooks (needs uv, https://docs.astral.sh/uv/):

@@ -15,4 +15,14 @@ never installs anything itself. Two ways:
   [INSTALL_FOR_AI.md](https://github.com/egor-ml-research/cotrail/blob/main/INSTALL_FOR_AI.md) and asks before
   importing anything).
 
-The memory stays on your computer (one SQLite file per project). License: Apache-2.0.
+## Privacy
+
+- This skill stores nothing and sends nothing: it is text that tells Claude when to use the memory.
+- The cotrail memory server, installed separately, keeps its data only on your computer (one SQLite file per
+  project in `~/.cotrail`). Nothing is sent to us or to any cloud service.
+- The network is used only to install the packages (PyPI) and, if you switch team memory on, to sync with your
+  team's own private git repository.
+
+## License
+
+Apache-2.0.
