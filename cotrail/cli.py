@@ -27,9 +27,10 @@ import argparse
 import importlib.util
 import json
 import os
-import subprocess
 import sys
 from pathlib import Path
+
+from cotrail import proc as P
 
 HAS_TEAM = importlib.util.find_spec("cotrail.team") is not None  # team memory is an optional part
 
@@ -351,7 +352,7 @@ def cmd_sync(a) -> None:
     project = Path(a.project or Path.cwd())
     try:
         S.sync(project, a.remote, a.home, log=lambda m: print(m, flush=True))  # quiet (the hook): stdout is sync.log
-    except (S.SyncError, OSError, subprocess.SubprocessError) as e:  # the hook's run: a line in sync.log, retried next time
+    except (S.SyncError, OSError, P.SubprocessError) as e:  # the hook's run: a line in sync.log, retried next time
         print(f"sync failed {S.dt.datetime.now().isoformat(timespec='seconds')}: {e}", flush=True,
               file=sys.stdout if a.quiet else sys.stderr)
         if "another sync is running" not in str(e):
@@ -375,7 +376,7 @@ def cmd_graph_refresh(a) -> None:
         return
     try:
         print(AS.graph_refresh(project, a.home, log=lambda m: print(m, flush=True)), flush=True)
-    except (S.SyncError, OSError, subprocess.SubprocessError) as e:
+    except (S.SyncError, OSError, P.SubprocessError) as e:
         print(f"graph refresh failed: {e}", flush=True)
         AS.record_failure(project, a.home, str(e))
 

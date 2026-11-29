@@ -26,6 +26,7 @@ from pathlib import Path
 import numpy as np
 
 from cotrail import pasted as PS
+from cotrail import proc as P
 from cotrail.legacy import default_home
 
 HOME = default_home()
@@ -513,16 +514,15 @@ def project_identity(project: str | Path) -> str:
 
 def default_author(project: str | Path | None = None) -> str:
     """Who writes this device's records: COTRAIL_AUTHOR, else `git config user.name` (of the project, else global)."""
-    import subprocess
 
     v = os.environ.get("COTRAIL_AUTHOR", "").strip()
     if v:
         return v
     try:
-        r = subprocess.run(["git", "config", "user.name"], cwd=str(project) if project and Path(project).is_dir() else None,
+        r = P.run(["git", "config", "user.name"], cwd=str(project) if project and Path(project).is_dir() else None,
                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10)  # fmt: skip
         return r.stdout.strip() if r.returncode == 0 else ""
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, P.SubprocessError):
         return ""
 
 

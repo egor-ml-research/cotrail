@@ -14,9 +14,10 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 from pathlib import Path
+
+from cotrail import proc as P
 
 WINDOWS = os.name == "nt"
 NAMES = ("claude-code", "claude-desktop", "cursor", "codex", "gemini", "windsurf", "cline", "opencode")
@@ -101,7 +102,7 @@ def _drop_old_rule(p: Path) -> None:
 
 def hook_cmd(client: str, home: str | None) -> str:
     h = f' --home "{Path(home).as_posix()}"' if home else ""
-    return f"cotrail{h} hook-turn --client {client}"
+    return f"{'cotrailw' if WINDOWS else 'cotrail'}{h} hook-turn --client {client}"  # cotrailw: no console window
 
 
 # ---------------------------------------------------------------- the clients
@@ -368,14 +369,10 @@ def hook_turn(client: str, raw: str, project: str | None, home: str | None, spaw
     if spawn:
         cmd = [sys.executable, "-m", "cotrail.cli", "--project", str(folder), *(["--home", home] if home else []),
                "hook-import", "--file", str(f)]
-        kw: dict = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL,
+        kw: dict = {"stdin": P.DEVNULL, "stdout": P.DEVNULL, "stderr": P.DEVNULL,
                     "close_fds": True}
-        if WINDOWS:
-            kw["creationflags"] = 0x00000008 | 0x00000200 | 0x08000000  # DETACHED | NEW_PROCESS_GROUP | NO_WINDOW
-        else:
-            kw["start_new_session"] = True
         try:
-            subprocess.Popen(cmd, **kw)
+            P.popen(cmd, background=True, **kw)
         except OSError:
             pass
     return {"file": f, "rows": rows, "session": sess}

@@ -16,10 +16,10 @@ links -> whole communities ("+N more").
 from __future__ import annotations
 
 import re
-import subprocess
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from cotrail import proc as P
 from cotrail.graphify import GENERIC, _norm_name
 
 MAX_CHARS = 1500  # 600 tokens x 2.54 chars/token (XLM-R, code-name heavy text), fixed before measuring
@@ -94,10 +94,10 @@ def _ntok(text: str) -> int:
 
 def _git(root: Path, *args: str, stdin: str | None = None) -> str:
     try:
-        r = subprocess.run(["git", "-C", str(root), *args], input=stdin, capture_output=True, text=True,
+        r = P.run(["git", "-C", str(root), *args], input=stdin, capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=30)  # fmt: skip
         return r.stdout if r.returncode in (0, 1) else ""
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, P.SubprocessError):
         return ""
 
 

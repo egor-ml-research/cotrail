@@ -17,9 +17,9 @@ from __future__ import annotations
 import json
 import re
 import shutil
-import subprocess
 from pathlib import Path
 
+from cotrail import proc as P
 from cotrail import sync as S
 
 WARNING = """PRIVACY: the memory repository will hold the TEXT of your conversations in this project (your prompts and the
@@ -47,9 +47,9 @@ def visibility(remote: str) -> str:
     if not shutil.which("gh"):
         return ""
     try:
-        r = subprocess.run(["gh", "repo", "view", github_repo(remote), "--json", "visibility", "-q", ".visibility"],
+        r = P.run(["gh", "repo", "view", github_repo(remote), "--json", "visibility", "-q", ".visibility"],
                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)  # fmt: skip
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, P.SubprocessError):
         return ""
     return r.stdout.strip().upper() if r.returncode == 0 else ""
 

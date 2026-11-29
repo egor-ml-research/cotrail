@@ -7,6 +7,7 @@ import sys
 
 from cotrail import beads
 from cotrail.memory import ProjectMemory, classify, format_later
+from cotrail.setup import CLI_HOOK
 
 
 def _t(i, role, text, ts, session="s1"):
@@ -151,4 +152,4 @@ def test_setup_writes_the_session_start_hook_once(tmp_path):
     data = json.loads(p.read_text("utf-8"))
     start = [h["command"] for g in data["hooks"]["SessionStart"] for h in g["hooks"]]
     stop = [h["command"] for g in data["hooks"]["Stop"] for h in g["hooks"]]
-    assert start == ["cotrail hook-start"] and stop == ["cotrail hook-stop"]
+    assert start == [f"{CLI_HOOK} hook-start"] and stop == [f"{CLI_HOOK} hook-stop"]

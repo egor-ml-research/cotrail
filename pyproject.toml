@@ -1,6 +1,6 @@
 [project]
 name = "cotrail"
-version = "0.7.2"
+version = "0.7.3"
 description = "cotrail: local decision memory for AI coding assistants (MCP server for Claude Code)"
 readme = {file = "README.md", content-type = "text/markdown"}
 requires-python = ">=3.11"
@@ -27,6 +27,8 @@ ctxgraph-mcp = "cotrail.legacy:mcp_main"
 # Windows: a GUI-subsystem launcher, so a GUI client (Claude Desktop, Claude Code desktop) starting the server over
 # stdio opens no console window. Same server as `cotrail-mcp`; on macOS / Linux it is an ordinary script.
 cotrail-mcpw = "cotrail.memory_mcp:main"
+# the CLI without a console window, for hooks on Windows (Claude Code, Cursor, Codex, Gemini CLI): same commands
+cotrailw = "cotrail.cli:main"
 ctxgraph-mcpw = "cotrail.legacy:mcpw_main"
 
 [project.optional-dependencies]

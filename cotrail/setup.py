@@ -23,10 +23,10 @@ import json
 import os
 import shlex
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
+from cotrail import proc as P
 from cotrail.legacy import OLD_SERVER_KEYS
 
 YES = ("y", "yes", "д", "да")
@@ -71,6 +71,7 @@ def _write_json(p: Path, data: dict) -> None:
 SERVER = "cotrail-mcp"  # console script of the package; the server takes the project from its working directory
 SERVER_W = "cotrail-mcpw"  # gui script, same server: on Windows a GUI client starting it opens no console window
 WINDOWS = os.name == "nt"
+CLI_HOOK = "cotrailw" if WINDOWS else "cotrail"  # gui script on Windows: a hook started by a GUI app opens no console
 
 
 def server_command() -> str:
@@ -87,7 +88,7 @@ def mcp_entry(project: Path | None = None, home: str | None = None) -> dict:
 def hook_command(project: Path | None = None, home: str | None = None) -> str:
     """The Stop hook: `cotrail hook-stop`; the project comes from the hook's input (`cwd`), the stores from --home,
     COTRAIL_HOME or ~/.cotrail. A --home path lives in settings.local.json, which is per-user and not committed."""
-    return "cotrail" + (f" --home {_q(Path(home).as_posix())}" if home else "") + " hook-stop"
+    return CLI_HOOK + (f" --home {_q(Path(home).as_posix())}" if home else "") + " hook-stop"
 
 
 def _ours(entry: dict) -> bool:
@@ -100,8 +101,8 @@ def register_local(project: Path, home: str | None, claude: str) -> tuple[str, s
     cmd = shutil.which(server_command()) or server_command()  # local scope may hold a path: it never reaches the repository
     env = ["-e", f"COTRAIL_HOME={Path(home).as_posix()}"] if home else []
     for key in ("cotrail", *OLD_SERVER_KEYS):  # an entry under the old name (before v0.7.0) is ours too
-        subprocess.run([claude, "mcp", "remove", "--scope", "local", key], cwd=project, capture_output=True)
-    r = subprocess.run([claude, "mcp", "add", "--scope", "local", *env, "cotrail", "--", cmd], cwd=project,
+        P.run([claude, "mcp", "remove", "--scope", "local", key], cwd=project, capture_output=True)
+    r = P.run([claude, "mcp", "add", "--scope", "local", *env, "cotrail", "--", cmd], cwd=project,
                        capture_output=True, text=True)  # fmt: skip
     if r.returncode != 0:
         raise RuntimeError((r.stderr or r.stdout or "claude mcp add failed").strip()[:300])
@@ -329,7 +330,7 @@ def _graphify_cmd() -> list[str] | None:
 
 def _install_graphify() -> bool:
     """`graphifyy` into cotrail's own environment: pip, or `uv pip` for a uv tool environment (no pip there)."""
-    has_pip = subprocess.run([sys.executable, "-m", "pip", "--version"], capture_output=True).returncode == 0
+    has_pip = P.run([sys.executable, "-m", "pip", "--version"], capture_output=True).returncode == 0
     if has_pip:
         argv = [sys.executable, "-m", "pip", "install", "-q", "graphifyy"]
     elif shutil.which("uv"):
@@ -337,7 +338,7 @@ def _install_graphify() -> bool:
     else:
         return False
     print("  Installing Graphify (graphifyy, Apache-2.0)...", flush=True)
-    return subprocess.run(argv).returncode == 0
+    return P.run(argv).returncode == 0
 
 
 def build_code_graph(project: Path) -> bool:
@@ -356,7 +357,7 @@ def build_code_graph(project: Path) -> bool:
               "`cotrail setup --graphify yes`.")  # fmt: skip
         return False
     print("  Building the code graph (local AST, no LLM)...", flush=True)
-    r = subprocess.run(cmd + ["extract", str(project), "--code-only"], cwd=project, capture_output=True, text=True,
+    r = P.run(cmd + ["extract", str(project), "--code-only"], cwd=project, capture_output=True, text=True,
                        encoding="utf-8", errors="replace", timeout=1800)  # fmt: skip
     out = project / "graphify-out" / "graph.json"
     if r.returncode != 0 or not out.exists():

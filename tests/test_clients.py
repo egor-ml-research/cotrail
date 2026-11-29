@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from cotrail import clients as C
+from cotrail.setup import CLI_HOOK
 
 
 @pytest.fixture
@@ -37,7 +38,7 @@ def test_cursor_is_path_free_with_hooks_and_rule(env):
     assert str(proj) not in (proj / ".cursor" / "mcp.json").read_text("utf-8")
     h = _j(proj / ".cursor" / "hooks.json")
     assert h["version"] == 1
-    assert [x["command"] for x in h["hooks"]["afterAgentResponse"]] == ["cotrail hook-turn --client cursor"]
+    assert [x["command"] for x in h["hooks"]["afterAgentResponse"]] == [f"{CLI_HOOK} hook-turn --client cursor"]
     rule = (proj / ".cursor" / "rules" / "cotrail.mdc").read_text("utf-8")
     assert "alwaysApply: true" in rule and "recall" in rule
     assert any("hooks.json" in x for x in lines)

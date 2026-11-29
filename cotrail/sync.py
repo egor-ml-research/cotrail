@@ -26,6 +26,7 @@ import sys
 import time
 from pathlib import Path
 
+from cotrail import proc as P
 from cotrail.episodes import (  # noqa: F401 - the shared helpers, kept importable as sync.<name>
     SyncError,
     add_episodes,
@@ -75,18 +76,18 @@ _NET_ERR = re.compile(r"(?i)handshake|schannel|ssl|tls|timed? ?out|could not res
 NET_HINT = "network error - run the same command again, it is safe to repeat"
 
 
-def _run(cmd: list[str], env: dict) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
+def _run(cmd: list[str], env: dict) -> P.CompletedProcess:
+    return P.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
                           timeout=300)  # fmt: skip
 
 
 def _git_cfg(repo: Path, key: str) -> str:
-    r = subprocess.run(["git", "-C", str(repo), "config", "--local", key], capture_output=True, text=True,
+    r = P.run(["git", "-C", str(repo), "config", "--local", key], capture_output=True, text=True,
                        encoding="utf-8", errors="replace")  # fmt: skip
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
-def _git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
+def _git(repo: Path, *args: str, check: bool = True) -> P.CompletedProcess:
     env = os.environ | {"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
     if args[0] == "commit":  # the device identity even when GIT_AUTHOR_* / GIT_COMMITTER_* are set (no personal e-mail)
         who = {k: _git_cfg(repo, k) for k in ("user.name", "user.email")}
@@ -98,8 +99,8 @@ def _git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProc
     for delay in (*NET_DELAYS, None) if net else (None,):
         try:
             r = _run(["git", "-C", str(repo), *ssl, *args], env)
-        except subprocess.TimeoutExpired as e:
-            r = subprocess.CompletedProcess(e.cmd, 1, "", "timed out")
+        except P.TimeoutExpired as e:
+            r = P.CompletedProcess(e.cmd, 1, "", "timed out")
         err = (r.stderr or r.stdout).strip()
         if r.returncode == 0 or not net or not _NET_ERR.search(err) or delay is None:
             break
@@ -397,14 +398,10 @@ def spawn_background(project: str | Path, home: str | Path | None = None, comman
     sdir = store_dir(project, home)
     sdir.mkdir(parents=True, exist_ok=True)
     logf = open(sdir / "sync.log", "a", encoding="utf-8")  # noqa: SIM115 - handed to the child
-    kw: dict = {"stdin": subprocess.DEVNULL, "stdout": logf, "stderr": subprocess.STDOUT, "close_fds": True}
-    if sys.platform == "win32":
-        kw["creationflags"] = 0x00000008 | 0x00000200 | 0x08000000  # DETACHED | NEW_PROCESS_GROUP | NO_WINDOW
-    else:
-        kw["start_new_session"] = True
+    kw: dict = {"stdin": P.DEVNULL, "stdout": logf, "stderr": P.STDOUT, "close_fds": True}
     cmd = [sys.executable, "-m", "cotrail.cli", "--project", str(project), "--home", str(home), *command]
     try:
-        return subprocess.Popen(cmd, **kw)
+        return P.popen(cmd, background=True, **kw)
     finally:
         logf.close()
 

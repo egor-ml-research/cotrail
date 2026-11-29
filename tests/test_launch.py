@@ -11,6 +11,7 @@ from cotrail import model as M
 from cotrail import setup as S
 from cotrail.embed import HashingEncoder
 from cotrail.memory import ProjectMemory
+from cotrail.setup import CLI_HOOK
 
 
 def test_setup_merges_mcp_json_and_hook(tmp_path, monkeypatch):
@@ -44,7 +45,7 @@ def test_setup_merges_mcp_json_and_hook(tmp_path, monkeypatch):
     assert "echo other" in cmds and sum("hook-stop" in c for c in cmds) == 1
     assert d["permissions"] == old["permissions"]
     ours = next(c for c in cmds if "hook-stop" in c)
-    assert ours.startswith("cotrail --home ") and ours.endswith(" hook-stop") and "--project" not in ours
+    assert ours.startswith(CLI_HOOK + " --home ") and ours.endswith(" hook-stop") and "--project" not in ours
     assert "python" not in ours.lower()
     assert S.write_hook(proj, str(tmp_path / "home"))[1] == "unchanged"
 
@@ -202,7 +203,7 @@ def test_setup_registers_locally_with_the_claude_cli(tmp_path, monkeypatch):
         returncode, stdout, stderr = 0, "", ""
 
     monkeypatch.setattr(S.shutil, "which", lambda name: "/usr/bin/claude" if name == "claude" else None)
-    monkeypatch.setattr(S.subprocess, "run", lambda argv, **kw: calls.append((argv, kw.get("cwd"))) or R())
+    monkeypatch.setattr(S.P, "run", lambda argv, **kw: calls.append((argv, kw.get("cwd"))) or R())
     where, st = S.write_mcp(proj, None)
     assert st == "added" and "local" in where
     add = next(a for a, _ in calls if a[1:3] == ["mcp", "add"])
@@ -224,7 +225,7 @@ def test_windows_uses_the_console_free_launcher(tmp_path, monkeypatch):
 
     found = {"claude": "C:/bin/claude.exe", "cotrail-mcpw": "C:/u/.local/bin/cotrail-mcpw.exe"}
     monkeypatch.setattr(S.shutil, "which", lambda name: found.get(name))
-    monkeypatch.setattr(S.subprocess, "run", lambda argv, **kw: calls.append(argv) or R())
+    monkeypatch.setattr(S.P, "run", lambda argv, **kw: calls.append(argv) or R())
     proj = tmp_path / "proj"
     proj.mkdir()
     S.write_mcp(proj, None)
@@ -244,7 +245,8 @@ def test_gui_launcher_is_declared():
 
     meta = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text("utf-8"))
     assert meta["project"]["gui-scripts"] == {"cotrail-mcpw": "cotrail.memory_mcp:main",
-                                          "ctxgraph-mcpw": "cotrail.legacy:mcpw_main"}  # the old name
+                                          "ctxgraph-mcpw": "cotrail.legacy:mcpw_main",
+                                          "cotrailw": "cotrail.cli:main"}  # the old name
     assert meta["project"]["scripts"]["cotrail-mcp"] == "cotrail.memory_mcp:main"
 
 

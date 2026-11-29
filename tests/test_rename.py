@@ -9,6 +9,7 @@ import tomllib
 from pathlib import Path
 
 from cotrail import legacy as L
+from cotrail.setup import CLI_HOOK
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -78,7 +79,7 @@ def test_setup_replaces_old_entries(tmp_path, monkeypatch):
         "SessionStart": [{"hooks": [{"type": "command", "command": "ctxgraph hook-start"}]}]}}), "utf-8")
     S.write_hook(tmp_path, None)
     cmds = [h["command"] for g in json.loads(st.read_text("utf-8"))["hooks"].values() for x in g for h in x["hooks"]]
-    assert sorted(cmds) == ["cotrail hook-start", "cotrail hook-stop"]
+    assert sorted(cmds) == [f"{CLI_HOOK} hook-start", f"{CLI_HOOK} hook-stop"]
 
 
 def test_clients_replace_old_blocks(tmp_path):

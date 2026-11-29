@@ -16,10 +16,9 @@ import datetime as dt
 import json
 import os
 import re
-import subprocess
-import sys
 from pathlib import Path
 
+from cotrail import proc as P
 from cotrail import sync as S
 
 HOOKS = ("post-commit", "post-merge", "post-checkout")
@@ -199,7 +198,7 @@ def read_statuses(repo: Path, ref: str | None = None) -> list[dict]:
 def hooks_dir(clone: Path) -> Path | None:
     from cotrail.memory import _git_dir
 
-    r = subprocess.run(["git", "-C", str(clone), "config", "core.hooksPath"], capture_output=True, text=True)
+    r = P.run(["git", "-C", str(clone), "config", "core.hooksPath"], capture_output=True, text=True)
     if r.returncode == 0 and r.stdout.strip():
         hp = Path(r.stdout.strip())
         return hp if hp.is_absolute() else clone / hp
@@ -208,7 +207,7 @@ def hooks_dir(clone: Path) -> Path | None:
 
 
 def _block(clone: Path, home) -> str:
-    py = Path(sys.executable).as_posix()
+    py = Path(P.pythonw()).as_posix()  # pythonw.exe on Windows: a git hook opens no console
     return (f'{BEGIN}\n"{py}" -m cotrail.cli --home "{S.home_dir(home).as_posix()}" --project "{clone.as_posix()}" '
             f"graph-refresh --background >/dev/null 2>&1 || true\n{END}\n")  # fmt: skip
 
@@ -243,10 +242,20 @@ def _strip(text: str) -> str:
 
 
 def refresh_old_hooks(clone: Path, home=None) -> list[str]:
-    """Git hooks written under the old name run `python -m ctxgraph.cli` (gone since v0.7.0): rewrite them once."""
+    """Rewrite our git hook blocks that differ from the current one: written under the old name (`python -m
+    ctxgraph.cli`, gone since v0.7.0) or by an older version (python.exe, which opens a console window on Windows,
+    before 0.7.3 ran pythonw.exe). Only hooks that hold one of our blocks are touched."""
     d = hooks_dir(clone)
-    old = [h for h in HOOKS if d and (d / h).exists() and OLD_BEGIN in (d / h).read_text("utf-8", errors="replace")]
-    return install_hooks(clone, home) if old else []
+    if d is None:
+        return []
+    want = _block(clone, home).strip()
+    stale = []
+    for h in HOOKS:
+        p = d / h
+        text = p.read_text("utf-8", errors="replace") if p.exists() else ""
+        if OLD_BEGIN in text or (BEGIN in text and want not in text):
+            stale.append(h)
+    return install_hooks(clone, home) if stale else []
 
 
 def remove_hooks(clone: Path) -> list[str]:
@@ -282,7 +291,7 @@ def _exclude_graph_dir(clone: Path) -> None:
 def changed_code(clone: Path, since: str) -> list[str]:
     if not since:
         return ["*"]
-    r = subprocess.run(["git", "-C", str(clone), "diff", "--name-only", since, "HEAD"], capture_output=True, text=True,
+    r = P.run(["git", "-C", str(clone), "diff", "--name-only", since, "HEAD"], capture_output=True, text=True,
                        encoding="utf-8", errors="replace")  # fmt: skip
     if r.returncode != 0:
         return ["*"]
@@ -297,7 +306,7 @@ def graph_refresh(project, home=None, build=None, log=print) -> dict:
     if not cfg.get("remote"):
         return {"skipped": "not in a team"}
     clone = S._clone_root(project)
-    head = subprocess.run(["git", "-C", str(clone), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    head = P.run(["git", "-C", str(clone), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     changed = changed_code(clone, cfg.get("graph_commit", ""))
     out = clone / "graphify-out" / "graph.json"
     res = {"changed": len(changed), "built": False}
@@ -327,7 +336,7 @@ def _graphify_build(clone: Path) -> Path | None:
         cmd = SU._graphify_cmd()
     if cmd is None:
         return None
-    r = subprocess.run(cmd + ["extract", str(clone), "--code-only"], cwd=clone, capture_output=True, text=True,
+    r = P.run(cmd + ["extract", str(clone), "--code-only"], cwd=clone, capture_output=True, text=True,
                        encoding="utf-8", errors="replace", timeout=1800, env=os.environ)  # fmt: skip
     out = clone / "graphify-out" / "graph.json"
     return out if r.returncode == 0 and out.exists() else None
