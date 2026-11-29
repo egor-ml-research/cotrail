@@ -16,5 +16,6 @@
     "local",
     "recall",
     "skill"
-  ]
+  ],
+  "icon": ".claude-plugin/icon.png"
 }
