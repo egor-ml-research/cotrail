@@ -1,0 +1,20 @@
+{
+  "name": "cotrail-skill",
+  "version": "1.0.0",
+  "description": "How to use cotrail, a local decision memory for Claude: when to recall earlier decisions, map the project, save a chat. The memory server itself installs separately (steps in the skill).",
+  "author": {
+    "name": "egor-ml-research",
+    "url": "https://github.com/egor-ml-research"
+  },
+  "homepage": "https://github.com/egor-ml-research/cotrail",
+  "repository": "https://github.com/egor-ml-research/cotrail",
+  "license": "Apache-2.0",
+  "keywords": [
+    "memory",
+    "decisions",
+    "mcp",
+    "local",
+    "recall",
+    "skill"
+  ]
+}
