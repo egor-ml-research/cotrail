@@ -106,7 +106,10 @@ def _is_repo(root: Path) -> bool:
 
 
 def _excluded(root: Path | None, files: set[str], repo: bool) -> set[str]:
-    out = {f for f in files if SKIP_FILE.search(f) or SKIP_DIR.search(f)}
+    from cotrail.graphify import is_vendored, submodule_paths
+
+    subs = submodule_paths(root)
+    out = {f for f in files if SKIP_FILE.search(f) or SKIP_DIR.search(f) or is_vendored(f, subs)}
     if root is None:
         return out
     rules = []

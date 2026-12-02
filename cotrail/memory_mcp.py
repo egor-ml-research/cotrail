@@ -91,6 +91,15 @@ def _save_reminder(m, client: str) -> str:
     now = dt.datetime.now(dt.UTC)
     if last and (now - last).total_seconds() < REMIND_HOURS * 3600:
         return ""
+    try:  # rule C (the frame words rule): a client may start the server for every call - remember it in the store
+        had = m.s.q("SELECT value FROM memory_meta WHERE key='save_reminded'")
+        if had and (now - dt.datetime.fromisoformat(had[0][0])).total_seconds() < REMIND_HOURS * 3600:
+            _reminded = True
+            return ""
+        m.s.db.execute("INSERT OR REPLACE INTO memory_meta VALUES('save_reminded', ?)", (now.isoformat(),))
+        m.s.db.commit()
+    except Exception:  # noqa: BLE001 - a busy or read-only store: the process flag still holds
+        pass
     _reminded = True
     when = f"was last saved {int((now - last).total_seconds() // 3600)} h ago" if last else "has not been saved yet"
     return (f"\n\n(cotrail: this project's chat memory {when}. If this chat has decisions, rules or \"later\" items, "
@@ -381,6 +390,10 @@ def save_chat(title: str, turns: list[dict], offset: int = 0, memory: str | None
     global _reminded
     _reminded = False
     turns = list(turns or [])
+    try:
+        mem(memory).s.db.execute("DELETE FROM memory_meta WHERE key='save_reminded'")
+    except Exception:  # noqa: BLE001
+        pass
     r = mem(memory).save_chat(title, turns[:SAVE_CHAT_PORTION], offset=max(0, int(offset)))
     msg = f"Saved {r['new']} new of {len(turns[:SAVE_CHAT_PORTION])} turns of the chat \u00ab{r['title']}\u00bb"
     msg += f" ({r['skipped']} skipped: empty or not user/assistant)." if r["skipped"] else "."

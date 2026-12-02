@@ -1527,7 +1527,7 @@ class ProjectMemory:
                 part = new[i:i + 500]
                 txt.update(self.s.q("SELECT id, text FROM fragments WHERE id IN (%s)" % ",".join("?" * len(part)), part))
             self._bm25.extend(list(new), [txt.get(f, "") for f in new])
-        d = self._bm25.scores(text)
+        d = self._bm25.scores(text, drop=self._frame_drop(text))
         st = self._status()
         w = np.array([WEIGHT.get(st.get(f, ("info", ""))[0], 0.6) for f in fids], dtype=np.float32)
         d = d * w  # the same status weights as for vectors
@@ -1539,6 +1539,17 @@ class ProjectMemory:
             if ep not in best:
                 best[ep] = (float(d[j]), fids[j])
         return best
+
+    def _frame_drop(self, text: str) -> set[str]:
+        """Rule A of the frame words rule: the frame lemmas of `text` are left out of BM25 when it has another content
+        lemma that occurs in the store; otherwise nothing is left out."""
+        if not FRAME_ON:
+            return set()
+        fr = frame_lemmas()
+        df = self._bm25.df
+        if any(w not in fr and df.get(w, 0) > 0 for w in _qlemmas(text)):
+            return fr
+        return set()
 
     def _vector(self, text: str) -> dict[str, tuple[float, str]]:
         """Best sentence score per turn by the encoder's vectors."""
@@ -2105,6 +2116,11 @@ class ProjectMemory:
             return ""
         if not rows:
             return ""
+        from cotrail.graphify import is_vendored
+
+        rows = [r for r in rows if not is_vendored(r[1] or "")]  # rule B (the frame words rule): links of older imports
+        if not rows:
+            return ""
         items = [f"`{f} → {lab}`" if f and lab.lower() != f.rsplit("/", 1)[-1] else f"`{f or lab}`" for lab, f, _ in rows]
         who = sorted({m for *_, m in rows if m})
         return L("code_note") + ": " + ", ".join(items) + (f" ({', '.join(who)})" if who else "")
@@ -2490,6 +2506,25 @@ EN_STOP = set("what which who whom whose when where why how did does done the an
               "about any all also than then there here we us me my is it be as or if so no yes do of in on at by to an "
               "any some".split())
 _QL: dict[str, str] = {}
+
+
+# Frame words (the frame words rule, A): what kind of answer is wanted about code and work, not
+# what it is about. Left out of BM25 when the text has another content lemma in the store. OFF by default: on
+# q01-q30 it lost q01
+# in bm25 (2026-12-02, results.md); COTRAIL_FRAME=on turns it on.
+FRAME_WORDS = ("код коде кода менять поменять изменить изменять изменение изменения придётся придется понадобится "
+               "нужно надо править поправить переделать переписать затронуть затронет трогать файл файлы коммит "
+               "сделать делать code change changes changed modify need needs needed touch file files commit make do")
+FRAME_ON = os.environ.get("COTRAIL_FRAME", "").lower() in ("on", "1", "yes")
+_FRAME: set[str] = set()
+
+
+def frame_lemmas() -> set[str]:
+    if not _FRAME:
+        from cotrail.lexical import tokens
+
+        _FRAME.update(tokens(FRAME_WORDS))
+    return _FRAME
 
 
 def _qlemmas(text: str) -> set[str]:

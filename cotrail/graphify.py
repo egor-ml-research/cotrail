@@ -42,6 +42,25 @@ GENERIC = {"main", "init", "__init__", "__main__", "test", "tests", "run", "setu
 IDENT = re.compile(r"[._/()]|[a-z][A-Z]|^[A-Z][a-z]+[A-Z]")
 
 
+# Rule B of the frame words rule: vendored / third-party code is not the project's code - not linked
+# to decisions, not in the code line under recall, not an overview area. Also the submodules of .gitmodules.
+VENDORED = re.compile(r"(^|/)(vendor|vendors|third_party|third-party|thirdparty|3rdparty|external|extern|deps|"
+                      r"node_modules|bower_components|site-packages|\.venv|venv|Pods|Carthage)/|\.min\.(js|css)$", re.I)
+
+
+def submodule_paths(root: Path | None) -> list[str]:
+    """`path = ...` entries of the project's .gitmodules (relative, `/`-separated, lower case)."""
+    if root is None or not (Path(root) / ".gitmodules").is_file():
+        return []
+    text = (Path(root) / ".gitmodules").read_text("utf-8", errors="replace")
+    return [m.strip().strip("/").replace("\\", "/").lower() for m in re.findall(r"^\s*path\s*=\s*(.+?)\s*$", text, re.M)]
+
+
+def is_vendored(file: str, submodules: list[str] | tuple = ()) -> bool:
+    f = (file or "").replace("\\", "/").lower().lstrip("./")
+    return bool(VENDORED.search(f)) or any(f == s or f.startswith(s + "/") for s in submodules if s)
+
+
 def _norm_path(p: str) -> str:
     return p.replace("\\", "/").lstrip("./").lower()
 
@@ -135,6 +154,16 @@ def import_members(db_path: str | Path, graphs: list[dict]) -> int:
     return n
 
 
+def _project_root(graph_json: Path) -> Path | None:
+    """The project folder of a graph.json: the nearest parent (up to three) that holds .git or .gitmodules."""
+    p = graph_json.resolve().parent
+    for _ in range(4):
+        if (p / ".git").exists() or (p / ".gitmodules").exists():
+            return p
+        p = p.parent
+    return None
+
+
 def import_graph(db_path: str | Path, path: str | Path) -> dict:
     """Replace the code layer of a project store with a Graphify graph.json and link it to the conversation."""
     data = load(path)
@@ -170,7 +199,8 @@ def import_graph(db_path: str | Path, path: str | Path) -> dict:
         meta = {"source": data["_path"], "imported": time.strftime("%Y-%m-%d %H:%M"),
                 "graphify_version": str((data.get("graph") or {}).get("graphify_version", "")),
                 "schema_version": str((data.get("graph") or {}).get("schema_version", "")),
-                "commit": str(data.get("built_at_commit") or "")}  # fmt: skip
+                "commit": str(data.get("built_at_commit") or ""),
+                "submodules": json.dumps(submodule_paths(_project_root(Path(path))))}  # fmt: skip
         db.executemany("INSERT INTO code_meta VALUES (?,?)", list(meta.items()))
     links = link_conversation(db)
     db.close()
@@ -188,7 +218,14 @@ def link_conversation(db: sqlite3.Connection) -> int:
     by_file: dict[str, list[str]] = defaultdict(list)  # full relative path -> file node(s)
     by_base: dict[str, list[str]] = defaultdict(list)  # basename -> file node(s)
     by_name: dict[str, list[str]] = defaultdict(list)  # symbol name -> nodes
+    meta = dict(db.execute("SELECT key, value FROM code_meta").fetchall())
+    try:
+        subs = json.loads(meta.get("submodules") or "[]")
+    except ValueError:
+        subs = []
     for nid, label, file in db.execute("SELECT id, label, file FROM code_nodes"):
+        if is_vendored(file, subs):
+            continue  # rule B: vendored / third-party code is not linked to decisions
         base = file.rsplit("/", 1)[-1]
         if file and label.lower() in (base, file):
             by_file[file].append(nid)
@@ -239,7 +276,7 @@ def layer(db_path: str | Path, concepts: set[str], cap: int = 220) -> dict:
     keep += [x for x in sorted(deg, key=lambda x: (-deg[x], x)) if x not in keep]
     info = {r[0]: r for r in db.execute("SELECT id, label, file, loc, file_type, community FROM code_nodes")}
     # vendored / minified libraries are not the project's code (their symbols are short names with many edges)
-    junk = {i for i, r in info.items() if "/vendor/" in "/" + (r[2] or "") or (r[2] or "").endswith(".min.js")}
+    junk = {i for i, r in info.items() if is_vendored(r[2] or "")}
     keep = [x for x in keep if x not in junk]
     keep_set = set(keep[:cap])
     if not deg:

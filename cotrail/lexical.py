@@ -52,13 +52,13 @@ class BM25Index:
             self.lens.append(sum(d.values()))
             self.df.update(d.keys())
 
-    def scores(self, query: str) -> np.ndarray:
+    def scores(self, query: str, drop: set[str] | frozenset = frozenset()) -> np.ndarray:
         n = len(self.docs)
         out = np.zeros(n, dtype=np.float32)
         if not n:
             return out
         avg = (sum(self.lens) / n) or 1.0
-        q = [w for w in tokens(query) if w in self.df]
+        q = [w for w in tokens(query) if w in self.df and w not in drop]
         if not q:
             return out
         idf = {w: math.log(1 + (n - self.df[w] + 0.5) / (self.df[w] + 0.5)) for w in set(q)}
