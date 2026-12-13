@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.egor-ml-research/cotrail",
   "title": "cotrail",
-  "description": "Decision memory for AI coding agents: records every turn, recalls what was decided, rejected or on hold.",
+  "description": "Decision memory for AI coding agents: records every turn, recalls what was decided or rejected.",
   "repository": {
     "url": "https://github.com/egor-ml-research/cotrail",
     "source": "github"
