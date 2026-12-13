@@ -1,0 +1,25 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.egor-ml-research/cotrail",
+  "title": "cotrail",
+  "description": "Decision memory for AI coding agents: records every turn, recalls what was decided, rejected or on hold.",
+  "repository": {
+    "url": "https://github.com/egor-ml-research/cotrail",
+    "source": "github"
+  },
+  "version": "0.7.5",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "cotrail",
+      "version": "0.7.5",
+      "runtimeHint": "uvx",
+      "packageArguments": [
+        { "type": "positional", "value": "mcp" }
+      ],
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

@@ -1,6 +1,9 @@
 <p align="center"><img src="docs/media/cotrail_icon.svg" width="140" alt="cotrail logo"></p>
 
 # cotrail — decision memory for AI coding assistants
+<!-- mcp-name: io.github.egor-ml-research/cotrail -->
+
+[![cotrail MCP server](https://glama.ai/mcp/servers/egor-ml-research/cotrail/badge)](https://glama.ai/mcp/servers/egor-ml-research/cotrail)
 
 **English** · [Русский](README.ru.md)
 
